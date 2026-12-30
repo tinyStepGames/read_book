@@ -15,7 +15,7 @@ import '../utils/search_query_parser.dart';
 
 /// なろう小説APIおよび作品ページのスクレイピングを行うクライアント
 class NarouApiClient {
-  NarouApiClient()
+  NarouApiClient({HttpClientAdapter? httpClientAdapter})
     : _dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 20),
@@ -31,6 +31,9 @@ class NarouApiClient {
           },
         ),
       ) {
+    if (httpClientAdapter != null) {
+      _dio.httpClientAdapter = httpClientAdapter;
+    }
     RemoteResponseGuard.install(
       _dio,
       allowedHosts: const {'api.syosetu.com', 'ncode.syosetu.com'},
@@ -93,11 +96,9 @@ class NarouApiClient {
     final normalizedLimit = limit.clamp(1, 500).toInt();
     final normalizedStart = start < 1 ? 1 : start;
 
-    // 除外語がある場合は、除外後に表示件数が不足しにくいよう、
-    // 通常より多めに取得します。
-    final requestLimit = parsedQuery.hasExcludeWords
-        ? (normalizedLimit * 3).clamp(normalizedLimit, 100).toInt()
-        : normalizedLimit;
+    // 除外語があっても、このページの指定件数だけ取得します。
+    // 除外した分は補充せず、次ページの取得範囲との重なりを防ぎます。
+    final requestLimit = normalizedLimit;
 
     final queryParameters = <String, String>{
       'out': 'json',
